@@ -221,12 +221,12 @@ func (v *View) Render(snapshot *app.GameView) {
 		v.screen.HideCursor()
 		v.drawGame(snapshot)
 		v.drawHUD(snapshot)
-		v.drawDebug(snapshot) // remove in prod
+		// v.drawDebug(snapshot) // remove in prod
 	case app.StateMessageWait:
 		v.screen.HideCursor()
 		v.drawGame(snapshot)
 		v.drawHUD(snapshot)
-		v.drawDebug(snapshot)
+		// v.drawDebug(snapshot)
 	case app.StateSavePathInput:
 		v.drawGame(snapshot)
 		v.drawHUD(snapshot)
