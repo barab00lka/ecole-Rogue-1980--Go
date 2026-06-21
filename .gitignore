@@ -1,0 +1,44 @@
+# Binaries for programs and plugins
+rogue
+!src/cmd/rogue
+code-samples/rogue_sample
+bin/
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+
+# Test binary, built with `go test -c`
+*.test
+
+# Code coverage profiles and other test artifacts
+*.out
+coverage.*
+*.coverprofile
+profile.cov
+
+# Dependency directories (remove the comment below to include it)
+# vendor/
+
+# Go workspace file
+go.work
+go.work.sum
+
+# Editor/IDE
+.idea/
+.vscode/
+.cursor
+.agent
+.roo
+
+
+code-samples/
+data-samples/
+datasets/
+materials/
+misc/
+README*
+
+*.sav
+*.scr
