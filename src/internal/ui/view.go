@@ -189,7 +189,7 @@ var ItemStyles = []cellStyle{treasureStyle, potionStyle, foodStyle, scrollStyle,
 
 func NewView() (*View, error) {
 	v := View{}
-	screen, err := tc.NewScreen(tc.OptAdvancedKeys(true))
+	screen, err := tc.NewScreen()
 	if err != nil {
 		return nil, err
 	}
