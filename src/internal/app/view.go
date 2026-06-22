@@ -24,6 +24,9 @@ type GameView struct {
 
 func buildGameView(s *GameSession) GameView {
 	g := s.Snapshot()
+	if g.Player.Health < 0 {
+		g.Player.Health = 0
+	}
 
 	return GameView{
 		Over:            g.Over,

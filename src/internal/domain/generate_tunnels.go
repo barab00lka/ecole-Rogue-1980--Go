@@ -27,26 +27,33 @@ func (g *Game) GenerateTunnels() []*Tunnel {
 		В итоге остаются двери без туннелей. Перемешиваем, соединяем
 		Если осталась одна дверь без тоннеля, то мы ищем точку - центр квадрата 3х3 без препятствий, строим путь. Там будет тупик. Или выход.
 	*/
-	for i := 1; i < len(rooms); {
+	if len(rooms) == 0 {
+		return tunnels
+	}
+
+	const getAttempts = 10
+	for i := 1; i < len(rooms); i++ {
 		if len(rooms[i-1].Doors) == 0 || len(rooms[i].Doors) == 0 {
 			fmt.Printf("no doors in room\n")
 			continue
 		}
 
-		startDoor := rooms[i-1].Doors[rand.N(len(rooms[i-1].Doors))]
-		endDoor := rooms[i].Doors[rand.N(len(rooms[i].Doors))]
+		for range getAttempts {
+			startDoor := rooms[i-1].Doors[rand.N(len(rooms[i-1].Doors))]
+			endDoor := rooms[i].Doors[rand.N(len(rooms[i].Doors))]
 
-		startPorch, _ := rooms[i-1].GetPorchCell(startDoor)
-		endPorch, _ := rooms[i].GetPorchCell(endDoor)
-		// Вызываем новую функцию для создания туннеля между крыльцами - клетками перед дверьми вне комнаты
-		tunnel := g._generateTunnelBetweenDoors(startPorch, endPorch, obstacles)
-		if tunnel != nil {
-			tunnels = append(tunnels, tunnel)
-			startDoor.Tunnels = append(startDoor.Tunnels, tunnel)
-			endDoor.Tunnels = append(endDoor.Tunnels, tunnel)
-			// добавляем туннель в сетку препятствий с приоритетом
-			obstacles.SetManyPriority(tunnel.Path)
-			i += 1
+			startPorch, _ := rooms[i-1].GetPorchCell(startDoor)
+			endPorch, _ := rooms[i].GetPorchCell(endDoor)
+			// Вызываем новую функцию для создания туннеля между крыльцами - клетками перед дверьми вне комнаты
+			tunnel := g._generateTunnelBetweenDoors(startPorch, endPorch, obstacles)
+			if tunnel != nil {
+				tunnels = append(tunnels, tunnel)
+				startDoor.Tunnels = append(startDoor.Tunnels, tunnel)
+				endDoor.Tunnels = append(endDoor.Tunnels, tunnel)
+				// добавляем туннель в сетку препятствий с приоритетом
+				obstacles.SetManyPriority(tunnel.Path)
+				break
+			}
 		}
 	}
 

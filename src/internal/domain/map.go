@@ -4,7 +4,7 @@ import "fmt"
 
 func (m *Map) SetTile(pos Position, t TileType, visible bool) {
 	m[pos.Y][pos.X].TileType = t
-	m[pos.Y][pos.X].Visibility.Visible = visible
+	m[pos.Y][pos.X].Visible = visible
 }
 
 func (m *Map) PrintTiles() {
@@ -18,8 +18,6 @@ func (m *Map) PrintTiles() {
 }
 
 func (g *Game) PrintObjectsMap() {
-	type CellType rune
-
 	const (
 		PLAYER   = 'P'
 		MONSTER  = 'M'

@@ -6,17 +6,16 @@ const (
 
 // Основная структура игры
 type Game struct {
-	Over         bool
-	LevelID      int // 0-20. Level generation relies on this number
-	Exit         Entity
-	Map                     // 2D array representing common game map of the level
-	Player       Player     // Main Player entity
-	Rooms        []*Room    // Room objects
-	Tunnels      []*Tunnel  // Tunnel objects
-	Doors        []*Door    // Door objects
-	Monsters     []*Monster // Monster entities
-	Items        map[Position]*Item
-	TurnsCounter int // счетчик ходов
+	Over     bool
+	LevelID  int // 0-20. Level generation relies on this number
+	Exit     Entity
+	Map                 // 2D array representing common game map of the level
+	Player   Player     // Main Player entity
+	Rooms    []*Room    // Room objects
+	Tunnels  []*Tunnel  // Tunnel objects
+	Doors    []*Door    // Door objects
+	Monsters []*Monster // Monster entities
+	Items    map[Position]*Item
 	Cheats
 	Statistics
 	*MessageQueue // Очередь сообщений о событиях в игре
@@ -96,6 +95,7 @@ type Cheats struct {
 	Notarget bool
 	Noclip   bool
 	Nofog    bool
+	Level    int
 }
 
 type dcolor string

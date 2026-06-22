@@ -35,13 +35,14 @@ func TestInventory_Add_Remove(t *testing.T) {
 	}
 
 	// Try removing non-existent item
-	nonExistent := Item{Entity: Entity{ID: 999}, Type: ItemPotion, InventoryID: 0}
-	if inv.Remove(nonExistent.InventoryID) {
+	_, ok := inv.Remove(invalidInventoryID)
+	if ok {
 		t.Error("Expected Remove to fail for non-existent item")
 	}
 
 	// Remove existing item
-	if !inv.Remove(item1.InventoryID) {
+	_, ok = inv.Remove(item1.InventoryID)
+	if !ok {
 		t.Error("Expected Remove to succeed for item1")
 	}
 	if inv.Size() != 0 {
@@ -174,7 +175,8 @@ func TestInventory_Empty(t *testing.T) {
 		t.Errorf("Expected empty inventory size 0, got %d", inv.Size())
 	}
 	// Remove on empty inventory should return false
-	if inv.Remove(21) {
+	_, ok := inv.Remove(21)
+	if ok {
 		t.Error("Expected Remove to return false for empty inventory")
 	}
 	// Equip on empty inventory should return false (no InventoryID)
@@ -347,5 +349,26 @@ func TestPlayer_UseWeaponDoesNotStackStrength(t *testing.T) {
 	}
 	if player.Strength != DefaultStrength {
 		t.Fatalf("Expected strength to return to default, got %d", player.Strength)
+	}
+}
+
+func TestPlayer_DropEquippedWeaponRemovesBonus(t *testing.T) {
+	player := CreatePlayerDefaults()
+	weapon := Item{Entity: Entity{ID: 1}, Type: ItemWeapon, Name: "Mace", Attributes: Attributes{Strength: 5}}
+
+	if !player.Inventory.Add(&weapon) {
+		t.Fatal("Expected weapon to be added")
+	}
+	if !player.UseItem(weapon.InventoryID) {
+		t.Fatal("Expected weapon to be equipped")
+	}
+	if !player.DropItem(&weapon) {
+		t.Fatal("Expected weapon to be dropped")
+	}
+	if player.Strength != DefaultStrength {
+		t.Fatalf("Expected strength to return to default, got %d", player.Strength)
+	}
+	if player.Inventory.Size() != 0 {
+		t.Fatalf("Expected inventory to be empty, got size %d", player.Inventory.Size())
 	}
 }

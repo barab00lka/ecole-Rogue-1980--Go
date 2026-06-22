@@ -42,7 +42,7 @@ func (g *Game) UpdateMapVisibility() {
 	playerOnDoor := g.Map[playerPos.Y][playerPos.X].TileType == TileDoor
 	for _, r := range g.Rooms {
 		if playerOnDoor && r.Rect.contains(playerPos, true) {
-			g.Map.FOV(playerPos, &r.Rect) // this sets Visible only to tiles that are in player's FOV
+			g.FOV(playerPos, &r.Rect) // this sets Visible only to tiles that are in player's FOV
 			r.Discovered = true
 		}
 	}
@@ -70,7 +70,7 @@ func (g *Game) UpdateMapVisibility() {
 func (g *Game) SetAllVisible() {
 	for y := range MapRows {
 		for x := range MapCols {
-			g.Map[y][x].Visibility.Visible = true
+			g.Map[y][x].Visible = true
 			if m, ok := g.GetMonsterAtPosition(Position{X: x, Y: y}); ok {
 				m.Visible = true
 			}

@@ -87,9 +87,9 @@ func (s *Inventory) Get(idx int) (*Item, bool) {
 	return nil, false
 }
 
-func (s *Inventory) Remove(idx int) bool {
+func (s *Inventory) Remove(idx int) (*Item, bool) {
 	if !s._isValidInventoryID(idx) || s.Items[idx] == nil {
-		return false
+		return nil, false
 	}
 
 	item := s.Items[idx]
@@ -99,7 +99,7 @@ func (s *Inventory) Remove(idx int) bool {
 	}
 	s.CountersByType[item.Type]--
 	item.InventoryID = invalidInventoryID
-	return true
+	return item, true
 }
 
 func (s *Inventory) Size() int {
@@ -125,7 +125,7 @@ func (s *Inventory) Use(idx int) bool {
 		return s.EquipWeapon(s.Items[idx])
 
 	default:
-		s.Remove(idx)
+		_, _ = s.Remove(idx)
 		return true
 	}
 }

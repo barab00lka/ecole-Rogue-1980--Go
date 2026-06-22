@@ -1,7 +1,5 @@
 package domain
 
-type playerstat int
-
 type Statistics struct {
 	TotalTreasureCollected int `json:"total_treasure_collected"`
 	DeepestLevelReached    int `json:"deepest_level_reached"`
@@ -12,8 +10,4 @@ type Statistics struct {
 	TotalHitsDealt         int `json:"total_hits_dealt"`
 	TotalHitsReceived      int `json:"total_hits_received"`
 	TilesTraveled          int `json:"tiles_traveled"`
-}
-
-func (p *playerstat) Increase() {
-	*p++
 }

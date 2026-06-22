@@ -18,6 +18,8 @@ type GameSession struct {
 	outputMessage    Message
 	inputBuffer      string
 	inventoryItemIDs []int
+	inventoryDrop    bool
+	inventoryWeapons bool
 	rankings         string
 	saveFilePath     string
 	running          bool
@@ -43,9 +45,10 @@ func NewGameSession(cheats Cheats) *GameSession {
 		Notarget: *cheats.NoTarget,
 		Noclip:   *cheats.NoClip,
 		Nofog:    *cheats.NoFog,
+		Level:    *cheats.Level,
 	}
 
-	game := domain.Game{Cheats: c}
+	game := domain.Game{Cheats: c, LevelID: c.Level}
 	game.Player = domain.CreatePlayerDefaults()
 	game.GenerateLevel()
 	game.MessageQueue = domain.NewMsgQueue()
@@ -149,8 +152,10 @@ func (s *GameSession) handlePlaying(event InputEvent) {
 		s.outputMessage = Message{Kind: MessageGameQuit, Text: "Do you wish to end your quest now (Yes/No) ? "}
 		s.inputBuffer = ""
 		s.state = StateQuestion
-	case KeyInventory, KeyScrolls, KeyElixirs, KeyFood, KeyWeapons:
-		s.handleInventory(event)
+	case KeyScrolls, KeyElixirs, KeyFood, KeyWeapons:
+		s.openInventory(event.Type, false)
+	case KeyDrop:
+		s.openInventory(event.Type, true)
 	}
 }
 
@@ -189,20 +194,24 @@ func (s *GameSession) handleMove(direction domain.Position) {
 func (s *GameSession) handleInventory(event InputEvent) {
 	switch event.Type {
 	case KeyEscape:
-		s.inventoryItemIDs = nil
-		s.outputMessage = Message{}
-		s.state = StatePlaying
+		s.closeInventory()
 		return
 
-	case KeyInventory, KeyScrolls, KeyElixirs, KeyFood, KeyWeapons:
-		s.openInventory(event.Type)
+	case KeyScrolls, KeyElixirs, KeyFood, KeyWeapons:
+		s.openInventory(event.Type, false)
+	case KeyDrop:
+		s.openInventory(event.Type, true)
 	case KeyItemID:
+		if s.inventoryDrop {
+			s.dropInventoryItem(event.Symbol)
+			return
+		}
 		s.useInventoryItem(event.Symbol)
 	}
 }
 
-func (s *GameSession) openInventory(key InputKey) {
-	items, emptyMessage := s.inventoryItemsByKey(key)
+func (s *GameSession) openInventory(key InputKey, drop bool) {
+	items, emptyMessage := s.inventoryItemsByKey(key, drop)
 	if len(items) == 0 {
 		s.game.SendMsg(emptyMessage)
 		s.showNextMessageOr(StatePlaying)
@@ -210,10 +219,15 @@ func (s *GameSession) openInventory(key InputKey) {
 	}
 
 	s.inventoryItemIDs = s.inventoryItemIDs[:0]
+	s.inventoryDrop = drop
+	s.inventoryWeapons = !drop && key == KeyWeapons
 	var builder strings.Builder
+	if s.inventoryWeapons {
+		builder.WriteString("0) Unequip weapon\n")
+	}
 	for idx, item := range items {
-		name := item.String()
-		if item.Type == domain.ItemWeapon && s.game.Player.Inventory.IsWeaponEquipped(item.InventoryID) {
+		name := itemInventoryLine(item)
+		if item.Type == domain.ItemWeapon && s.game.Player.IsWeaponEquipped(item.InventoryID) {
 			name = fmt.Sprintf("%s (weapon in hand)", name)
 		}
 		s.inventoryItemIDs = append(s.inventoryItemIDs, item.InventoryID)
@@ -224,10 +238,32 @@ func (s *GameSession) openInventory(key InputKey) {
 	s.state = StateInventory
 }
 
-func (s *GameSession) inventoryItemsByKey(key InputKey) ([]*domain.Item, string) {
-	switch key {
-	case KeyInventory:
+func itemInventoryLine(item *domain.Item) string {
+	parts := []string{item.String()}
+	if item.Dexterity != 0 {
+		parts = append(parts, fmt.Sprintf("%+d Dex", item.Dexterity))
+	}
+	if item.Strength != 0 {
+		parts = append(parts, fmt.Sprintf("%+d Str", item.Strength))
+	}
+	if item.Health != 0 {
+		parts = append(parts, fmt.Sprintf("%+d HP", item.Health))
+	}
+	if item.MaxHealth != 0 {
+		parts = append(parts, fmt.Sprintf("%+d MaxHP", item.MaxHealth))
+	}
+	if item.XP != 0 {
+		parts = append(parts, fmt.Sprintf("%+d XP", item.XP))
+	}
+	return strings.Join(parts, " ")
+}
+
+func (s *GameSession) inventoryItemsByKey(key InputKey, drop bool) ([]*domain.Item, string) {
+	if drop {
 		return s.game.Player.Inventory.ListItems(), "Your backpack is empty."
+	}
+
+	switch key {
 	case KeyScrolls:
 		return s.game.ListScrolls(), "You don't have any scrolls."
 	case KeyElixirs:
@@ -241,7 +277,20 @@ func (s *GameSession) inventoryItemsByKey(key InputKey) ([]*domain.Item, string)
 	}
 }
 
+func (s *GameSession) closeInventory() {
+	s.inventoryItemIDs = nil
+	s.inventoryDrop = false
+	s.inventoryWeapons = false
+	s.outputMessage = Message{}
+	s.state = StatePlaying
+}
+
 func (s *GameSession) useInventoryItem(symbol string) {
+	if symbol == "0" && s.inventoryWeapons {
+		s.unequipCurrentWeapon()
+		return
+	}
+
 	itemNumber, err := strconv.Atoi(symbol)
 	if err != nil || itemNumber < 1 || itemNumber > len(s.inventoryItemIDs) {
 		return
@@ -250,23 +299,70 @@ func (s *GameSession) useInventoryItem(symbol string) {
 	inventoryID := s.inventoryItemIDs[itemNumber-1]
 	item, ok := s.game.Player.Inventory.Get(inventoryID)
 	if !ok {
-		s.game.SendMsg("That item is no longer available.")
-		s.showNextMessageOr(StatePlaying)
+		s.closeInventoryAfterMessage("That item is no longer available.")
 		return
 	}
 
 	itemName := item.String()
 	itemType := item.Type
-	wasEquipped := s.game.Player.Inventory.IsWeaponEquipped(inventoryID)
+	wasEquipped := s.game.Player.IsWeaponEquipped(inventoryID)
 	if !s.game.UseItem(inventoryID) {
-		s.game.SendMsg(fmt.Sprintf("You can't use %s.", itemName))
-		s.showNextMessageOr(StatePlaying)
+		s.closeInventoryAfterMessage(fmt.Sprintf("You can't use %s.", itemName))
 		return
 	}
 
+	s.finishInventoryTurn(itemUseMessage(itemType, itemName, wasEquipped))
+}
+
+func (s *GameSession) unequipCurrentWeapon() {
+	for _, item := range s.game.ListWeapons() {
+		if s.game.Player.IsWeaponEquipped(item.InventoryID) {
+			itemName := item.String()
+			if s.game.UseItem(item.InventoryID) {
+				s.finishInventoryTurn(fmt.Sprintf("You unequip %s.", itemName))
+			}
+			return
+		}
+	}
+	s.closeInventoryAfterMessage("You have no weapon in hand.")
+}
+
+func (s *GameSession) dropInventoryItem(symbol string) {
+	itemNumber, err := strconv.Atoi(symbol)
+	if err != nil || itemNumber < 1 || itemNumber > len(s.inventoryItemIDs) {
+		return
+	}
+
+	inventoryID := s.inventoryItemIDs[itemNumber-1]
+	item, ok := s.game.Player.Inventory.Get(inventoryID)
+	if !ok {
+		s.closeInventoryAfterMessage("That item is no longer available.")
+		return
+	}
+
+	itemName := item.String()
+	if !s.game.DropItem(inventoryID) {
+		s.closeInventoryAfterMessage(fmt.Sprintf("You can't drop %s.", itemName))
+		return
+	}
+	s.finishInventoryTurn(fmt.Sprintf("You drop %s into the abyss.", itemName))
+}
+
+func (s *GameSession) closeInventoryAfterMessage(message string) {
 	s.inventoryItemIDs = nil
+	s.inventoryDrop = false
+	s.inventoryWeapons = false
 	s.outputMessage = Message{}
-	s.game.SendMsg(itemUseMessage(itemType, itemName, wasEquipped))
+	s.game.SendMsg(message)
+	s.showNextMessageOr(StatePlaying)
+}
+
+func (s *GameSession) finishInventoryTurn(message string) {
+	s.inventoryItemIDs = nil
+	s.inventoryDrop = false
+	s.inventoryWeapons = false
+	s.outputMessage = Message{}
+	s.game.SendMsg(message)
 	s.game.ControlMonsters()
 	s.game.UpdateMap(false)
 	s.game.Over = s.game.CheckGameOver()
@@ -378,7 +474,9 @@ func (s *GameSession) handleSave(event InputEvent) {
 	switch event.Type {
 	case KeyEnter:
 		if s.inputBuffer != "" {
-			s.saveFilePath = s.inputBuffer
+			s.saveFilePath = normalizeSaveFilePath(s.inputBuffer)
+		} else {
+			s.saveFilePath = normalizeSaveFilePath(s.saveFilePath)
 		}
 
 		exist, isDir, err := storage.CheckFile(s.saveFilePath)
@@ -410,6 +508,17 @@ func (s *GameSession) handleSave(event InputEvent) {
 	default:
 		s.processBasicInput(event)
 	}
+}
+
+func normalizeSaveFilePath(path string) string {
+	path = strings.TrimSpace(path)
+	if path == "" {
+		return defaultSaveFileName
+	}
+	if strings.HasSuffix(strings.ToLower(path), ".sav") {
+		return path
+	}
+	return path + ".sav"
 }
 
 func (s *GameSession) handleQuestion(event InputEvent) {

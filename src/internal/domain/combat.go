@@ -23,7 +23,7 @@ func IsHitCheck(attackerDex, defenderDex int) bool {
 
 // Returns damage dealt and true or 0 and false if its a miss (based on dexterities)
 func CalculateDamage(attacker *Unit, defender *Unit) (damage int, ok bool) {
-	if IsHitCheck(attacker.Dexterity, defender.Dexterity) == false {
+	if !IsHitCheck(attacker.Dexterity, defender.Dexterity) {
 		return 0, false
 	} else {
 		// for Player as attacker Strength stat should be modified by Weapon stats externally

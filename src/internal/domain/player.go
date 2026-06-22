@@ -25,19 +25,19 @@ func CreatePlayerDefaults() Player {
 }
 
 // Returns true if Player is allowed to move to the Tile of Map m by Position p
-func (pl *Player) CanMoveTo(p Position, m *Map) bool {
+func (p *Player) CanMoveTo(pos Position, m *Map) bool {
 	allowedTileTypes := []TileType{TileFloor, TileGhost, TileOgre, TileVampire,
 		TileZombie, TileSnakeMage, TileDoor, TileDoorOpened,
 		TileTunnelSpace, TileStairs, TileTreasure, TilePlayer,
 		TileWeapon, TilePotion, TileFood, TileScroll,
 		TileBlueKey, TileRedKey, TileGoldKey}
-	return slices.Contains(allowedTileTypes, m[p.Y][p.X].TileType)
+	return slices.Contains(allowedTileTypes, m[pos.Y][pos.X].TileType)
 }
 
-func (pl *Player) DiscoverTilesAround(m *Map) {
+func (p *Player) DiscoverTilesAround(m *Map) {
 	// Player's position
-	py := pl.Position.Y
-	px := pl.Position.X
+	py := p.Y
+	px := p.X
 
 	if m[py][px].TileType != TileTunnelSpace {
 		return
@@ -56,27 +56,26 @@ func (pl *Player) DiscoverTilesAround(m *Map) {
 	}
 }
 
-func (pl *Player) Tile() TileType {
+func (p *Player) Tile() TileType {
 	return TilePlayer
 }
 
-// Moves player in given direction (no checks)
-func (pl *Player) MoveByDir(dir Position) {
-	pl.Position.X += dir.X
-	pl.Position.Y += dir.Y
-}
-
 // collectItem returns true if item was collected
-func (pl *Player) CollectItem(item *Item) bool {
-	if pl.Position != item.Position {
+func (p *Player) CollectItem(item *Item) bool {
+	if p.Position != item.Position {
 		return false
 	}
 
-	return pl.Inventory.Add(item)
+	return p.Inventory.Add(item)
 }
 
-func (pl *Player) DropItem(item *Item) bool {
-	return pl.Inventory.Remove(item.InventoryID)
+func (p *Player) DropItem(item *Item) bool {
+	if item.Type == ItemWeapon && p.Inventory.IsWeaponEquipped(item.InventoryID) {
+		p.Attributes.Sub(item.Attributes)
+	}
+
+	_, ok := p.Inventory.Remove(item.InventoryID)
+	return ok
 }
 
 // Deals damage to enemy (reducing its health) and returns true. Returns false if missed attack
@@ -122,6 +121,10 @@ func (p *Player) UseItem(idx int) bool {
 		if p.Health > p.MaxHealth {
 			p.Health = p.MaxHealth
 		}
+
+		if item.Type == ItemPotion {
+			p.Effects = append(p.Effects, Effect{Item: item, startedAt: p.TurnsAlive})
+		}
 		return true
 	}
 
@@ -130,4 +133,17 @@ func (p *Player) UseItem(idx int) bool {
 
 func (p *Player) ReadScroll(item *Item) bool {
 	return true
+}
+
+func (p *Player) Debuf() {
+	activeEffects := p.Effects[:0]
+	for _, e := range p.Effects {
+		if p.TurnsAlive-e.startedAt >= e.Item.Turns {
+			p.Attributes.Sub(e.Item.Attributes)
+			continue
+		}
+
+		activeEffects = append(activeEffects, e)
+	}
+	p.Effects = activeEffects
 }

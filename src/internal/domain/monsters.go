@@ -94,12 +94,6 @@ func (m *Monster) Tile() TileType {
 	return tile
 }
 
-// Moves monster in a Direction (checks that can move there)
-func (m *Monster) MoveByDir(dir Position) {
-	m.Position.AddX(dir.X)
-	m.Position.AddY(dir.Y)
-}
-
 // Returns pointer to a new monster of specified type with specified position
 func SpawnMonster(level int, where Position, _type MonsterType) *Monster {
 	new := &Monster{
@@ -171,14 +165,14 @@ func RandMovePattern(t MonsterType) []Position {
 	var dir []Position
 	switch t {
 	case Ghost:
-		dir = directions[0:8] // all directions
+		dir = append([]Position(nil), directions[:]...) // all directions
 		rX, rY := get_random_in_range(1, 4), get_random_in_range(1, 4)
-		for _, d := range dir { // make it randomly teleport
-			d.X += rX
-			d.Y += rY
+		for i := range dir { // make it randomly teleport
+			dir[i].X += rX
+			dir[i].Y += rY
 		}
 	case Ogre:
-		dir = directions[:4] // Up / Down / Left / Right
+		dir = append([]Position(nil), directions[:4]...) // Up / Down / Left / Right
 		dashes := directions[:4]
 		for _, d := range dashes { // allow upto 2 tiles per move
 			d.X *= 2
@@ -186,13 +180,13 @@ func RandMovePattern(t MonsterType) []Position {
 			dir = append(dir, d) // append to basic directions
 		}
 	case Snake:
-		dir = directions[4:] // diagonally only
+		dir = append([]Position(nil), directions[4:]...) // diagonally only
 	case Vampire:
-		dir = directions[0:8]
+		dir = append([]Position(nil), directions[:]...)
 	case Zombie:
-		dir = directions[:4]
+		dir = append([]Position(nil), directions[:4]...)
 	default:
-		dir = directions[:4]
+		dir = append([]Position(nil), directions[:4]...)
 	}
 	return dir
 }
@@ -206,8 +200,8 @@ func (m *Monster) RandomMoveInRoom(room *Room) Position {
 	// 2. Проверяем каждое направление
 	for _, dir := range RandMovePattern(m.Type) {
 		newPos := Position{
-			X: m.Position.X + dir.X,
-			Y: m.Position.Y + dir.Y,
+			X: m.X + dir.X,
+			Y: m.Y + dir.Y,
 		}
 
 		// Если позиция внутри комнаты — добавляем её в список кандидатов
@@ -232,11 +226,7 @@ func (monster *Monster) CanMoveTo(p Position, m *Map) bool {
 
 	var forbidden = []TileType{TileSpace, TileWall, TileStairs, TileDoorClosedBlueLock, TileDoorClosedGoldLock, TileDoorClosedRedLock, TileDoorClosedNoLock}
 
-	if slices.Contains(forbidden, m[p.Y][p.X].TileType) {
-		return false
-	}
-
-	return true
+	return !slices.Contains(forbidden, m[p.Y][p.X].TileType)
 }
 
 // Tries the next best move to be closer to Position p. Returns <Position, true> if there is path without obstacles to p, if no path found, returns <nil, false>

@@ -15,14 +15,14 @@ type GameDTO struct {
 	Over         bool                    `json:"over"`
 	LevelID      int                     `json:"levelId"`
 	Exit         domain.Entity           `json:"exit"`
-	Map          domain.Map              `json:"map"`      // domain.Map must be JSON-serializable
-	Player       domain.Player           `json:"player"`   // domain.Player must be JSON-serializable
-	Rooms        []*domain.Room          `json:"rooms"`    // assume *Room has json tags
-	Tunnels      []*domain.Tunnel        `json:"tunnels"`  // assume *Tunnel has json tags
-	Doors        []*domain.Door          `json:"doors"`    // assume *Door has json tags
-	Monsters     []*domain.Monster       `json:"monsters"` // assume *Monster has json tags
-	Items        map[string]*domain.Item `json:"items"`    // string key: "x,y"
-	TurnsCounter int                     `json:"turnsCounter"`
+	Map          domain.Map              `json:"map"`          // domain.Map must be JSON-serializable
+	Player       domain.Player           `json:"player"`       // domain.Player must be JSON-serializable
+	Rooms        []*domain.Room          `json:"rooms"`        // assume *Room has json tags
+	Tunnels      []*domain.Tunnel        `json:"tunnels"`      // assume *Tunnel has json tags
+	Doors        []*domain.Door          `json:"doors"`        // assume *Door has json tags
+	Monsters     []*domain.Monster       `json:"monsters"`     // assume *Monster has json tags
+	Items        map[string]*domain.Item `json:"items"`        // string key: "x,y"
+	TurnsCounter int                     `json:"turnsCounter"` // deprecated
 	Cheats       domain.Cheats           `json:"cheats"`       // assume Cheats is serializable
 	Statistics   domain.Statistics       `json:"statistics"`   // assume Statistics is serializable
 	MessageQueue *domain.MessageQueue    `json:"messageQueue"` // assume MessageQueue is serializable
@@ -53,7 +53,6 @@ func GameToDTO(g *domain.Game) GameDTO {
 		Doors:        g.Doors,
 		Monsters:     g.Monsters,
 		Items:        items,
-		TurnsCounter: g.TurnsCounter,
 		Cheats:       g.Cheats,
 		Statistics:   g.Statistics,
 		MessageQueue: g.MessageQueue,
@@ -86,7 +85,6 @@ func DTOToGame(dto GameDTO) *domain.Game {
 		Doors:        dto.Doors,
 		Monsters:     dto.Monsters,
 		Items:        items,
-		TurnsCounter: dto.TurnsCounter,
 		Cheats:       dto.Cheats,
 		Statistics:   dto.Statistics,
 		MessageQueue: dto.MessageQueue,

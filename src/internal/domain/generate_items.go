@@ -3,7 +3,8 @@ package domain
 import "math/rand/v2"
 
 const (
-	genItemTries = 5
+	genItemTries             = 5
+	potionDurationMultiplier = 10
 )
 
 // GenerateItems generates a list of items based on the level, only for map items, monster items are generated separately
@@ -68,6 +69,7 @@ func GenerateRandomItem(level int) Item {
 				Strength:  int(bonus),
 				Dexterity: int(bonus),
 				MaxHealth: int(bonus),
+				Turns:     int(bonus) * potionDurationMultiplier,
 				//HP:        int(bonus),
 			},
 		}
@@ -157,9 +159,7 @@ func getItemName(itemType ItemType, level int) string {
 
 // getPrefix returns a quality prefix based on level
 func getPrefix(level int) string {
-	if level < 3 {
-		return ""
-	} else if level < 6 {
+	if level < 6 {
 		return getRandomString([]string{"Weak", "Cheap", "Simple"})
 	} else if level < 9 {
 		return getRandomString([]string{"Average", "Standard", "Normal", "Good"})

@@ -108,6 +108,28 @@ func TestEventBackspace(t *testing.T) {
 
 func TestSaveNoOverwrite(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "save")
+	savePath := path + ".sav"
+	session := &GameSession{
+		state:       StateSavePathInput,
+		inputBuffer: path,
+		game:        &domain.Game{},
+		running:     true,
+	}
+	session.HandleInput(InputEvent{Type: KeyEnter})
+
+	if session.running == true {
+		t.Fatalf("expected running is false, got true")
+	}
+	if _, err := os.Stat(savePath); err != nil {
+		t.Fatalf("can't create save %s file: %v", savePath, err)
+	}
+	if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("save without .sav extension was created")
+	}
+}
+
+func TestSaveDoesNotDuplicateSavExtension(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "save.sav")
 	session := &GameSession{
 		state:       StateSavePathInput,
 		inputBuffer: path,
@@ -122,10 +144,14 @@ func TestSaveNoOverwrite(t *testing.T) {
 	if _, err := os.Stat(path); err != nil {
 		t.Fatalf("can't create save %s file: %v", path, err)
 	}
+	if _, err := os.Stat(path + ".sav"); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("duplicated .sav extension was created")
+	}
 }
 
 func TestSaveCancel(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "save")
+	savePath := path + ".sav"
 	session := &GameSession{
 		state:       StateSavePathInput,
 		inputBuffer: path,
@@ -136,14 +162,15 @@ func TestSaveCancel(t *testing.T) {
 	if session.state != StatePlaying {
 		t.Fatalf("expected Playing, got %v", session.state)
 	}
-	if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
-		t.Fatalf("file %s created, but save is cancelled", path)
+	if _, err := os.Stat(savePath); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("file %s created, but save is cancelled", savePath)
 	}
 }
 
 func TestSaveOverwrite(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "save")
-	if err := os.WriteFile(path, []byte("old save"), 0644); err != nil {
+	savePath := path + ".sav"
+	if err := os.WriteFile(savePath, []byte("old save"), 0644); err != nil {
 		t.Fatalf("create test file: %v", err)
 	}
 	session := &GameSession{
@@ -158,15 +185,16 @@ func TestSaveOverwrite(t *testing.T) {
 	if session.running == true {
 		t.Fatalf("expected running is false, got true")
 	}
-	if _, err := os.Stat(path); err != nil {
-		t.Fatalf("can't create save %v file: %v", path, err)
+	if _, err := os.Stat(savePath); err != nil {
+		t.Fatalf("can't create save %v file: %v", savePath, err)
 	}
 }
 
 func TestCancelOverwrite(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "save")
+	savePath := path + ".sav"
 	const original = "old save"
-	if err := os.WriteFile(path, []byte(original), 0644); err != nil {
+	if err := os.WriteFile(savePath, []byte(original), 0644); err != nil {
 		t.Fatalf("create test file: %v", err)
 	}
 	session := &GameSession{
@@ -181,7 +209,7 @@ func TestCancelOverwrite(t *testing.T) {
 	if session.state != StatePlaying {
 		t.Fatalf("expected Playing, got %v", session.state)
 	}
-	data, err := os.ReadFile(path)
+	data, err := os.ReadFile(savePath)
 	if err != nil {
 		t.Fatalf("read existing save: %v", err)
 	}
@@ -192,7 +220,8 @@ func TestCancelOverwrite(t *testing.T) {
 
 func TestSaveErrorDir(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "save")
-	if err := os.Mkdir(path, 0755); err != nil {
+	savePath := path + ".sav"
+	if err := os.Mkdir(savePath, 0755); err != nil {
 		t.Fatalf("create test directory: %v", err)
 	}
 
@@ -347,18 +376,18 @@ func TestInventorySelectionUsesDisplayedItem(t *testing.T) {
 	if _, ok := session.game.Player.Inventory.Get(firstFood.InventoryID); !ok {
 		t.Fatal("expected first food to remain in inventory")
 	}
-	if session.game.Statistics.FoodConsumed != 1 {
-		t.Fatalf("expected FoodConsumed to be 1, got %d", session.game.Statistics.FoodConsumed)
+	if session.game.FoodConsumed != 1 {
+		t.Fatalf("expected FoodConsumed to be 1, got %d", session.game.FoodConsumed)
 	}
 	if session.currentMessage != "You eat Bread." {
 		t.Fatalf("expected food use message, got %q", session.currentMessage)
 	}
 }
 
-func TestInventoryFullListIsMinimalAndMarksEquippedWeapon(t *testing.T) {
+func TestDropInventoryListShowsStatsAndEquippedWeapon(t *testing.T) {
 	player := domain.CreatePlayerDefaults()
 	food := domain.Item{Entity: domain.Entity{ID: 1}, Type: domain.ItemFood, Name: "Some food", Attributes: domain.Attributes{Health: 1}}
-	scroll := domain.Item{Entity: domain.Entity{ID: 2}, Type: domain.ItemScroll, Name: "A scroll titled 'sehag eus ipbuan arzesri ishso'", Attributes: domain.Attributes{Strength: 1}}
+	scroll := domain.Item{Entity: domain.Entity{ID: 2}, Type: domain.ItemScroll, Name: "A scroll titled 'sehag eus ipbuan arzesri ishso'", Attributes: domain.Attributes{Dexterity: 3, Strength: 3, MaxHealth: 3}}
 	weapon := domain.Item{Entity: domain.Entity{ID: 3}, Type: domain.ItemWeapon, Name: "A +1,+1 mace", Attributes: domain.Attributes{Strength: 1}}
 
 	player.Inventory.Add(&food)
@@ -371,10 +400,71 @@ func TestInventoryFullListIsMinimalAndMarksEquippedWeapon(t *testing.T) {
 		running: true,
 	}
 
-	session.HandleInput(InputEvent{Type: KeyRune, Symbol: "i"})
+	session.HandleInput(InputEvent{Type: KeyRune, Symbol: "p"})
 
-	expected := "1) Some food\n2) A scroll titled 'sehag eus ipbuan arzesri ishso'\n3) A +1,+1 mace (weapon in hand)"
+	expected := "1) Some food +1 HP\n2) A scroll titled 'sehag eus ipbuan arzesri ishso' +3 Dex +3 Str +3 MaxHP\n3) A +1,+1 mace +1 Str (weapon in hand)"
 	if session.outputMessage.Text != expected {
-		t.Fatalf("expected minimal inventory list:\n%s\ngot:\n%s", expected, session.outputMessage.Text)
+		t.Fatalf("expected inventory list with stats:\n%s\ngot:\n%s", expected, session.outputMessage.Text)
+	}
+}
+
+func TestDropInventoryItemIntoAbyss(t *testing.T) {
+	player := domain.CreatePlayerDefaults()
+	food := domain.Item{Entity: domain.Entity{ID: 1}, Type: domain.ItemFood, Name: "Some food", Attributes: domain.Attributes{Health: 1}}
+	weapon := domain.Item{Entity: domain.Entity{ID: 2}, Type: domain.ItemWeapon, Name: "A +1,+1 mace", Attributes: domain.Attributes{Strength: 1}}
+
+	player.Inventory.Add(&food)
+	player.Inventory.Add(&weapon)
+	player.UseItem(weapon.InventoryID)
+	weaponID := weapon.InventoryID
+	session := &GameSession{
+		state:   StatePlaying,
+		game:    &domain.Game{Player: player, MessageQueue: domain.NewMsgQueue(), Items: make(map[domain.Position]*domain.Item)},
+		running: true,
+	}
+
+	session.HandleInput(InputEvent{Type: KeyRune, Symbol: "p"})
+	session.HandleInput(InputEvent{Type: KeyRune, Symbol: "2"})
+
+	if session.state != StatePlaying {
+		t.Fatalf("expected Playing, got %v", session.state)
+	}
+	if _, ok := session.game.Player.Inventory.Get(weaponID); ok {
+		t.Fatal("expected weapon to be dropped from inventory")
+	}
+	if session.game.Player.Strength != domain.DefaultStrength {
+		t.Fatalf("expected equipped weapon bonus to be removed, got strength %d", session.game.Player.Strength)
+	}
+	if session.currentMessage != "You drop A +1,+1 mace into the abyss." {
+		t.Fatalf("expected drop message, got %q", session.currentMessage)
+	}
+}
+
+func TestWeaponZeroUnequipsCurrentWeapon(t *testing.T) {
+	player := domain.CreatePlayerDefaults()
+	weapon := domain.Item{Entity: domain.Entity{ID: 1}, Type: domain.ItemWeapon, Name: "A +1,+1 mace", Attributes: domain.Attributes{Strength: 1}}
+
+	player.Inventory.Add(&weapon)
+	player.UseItem(weapon.InventoryID)
+	session := &GameSession{
+		state:   StatePlaying,
+		game:    &domain.Game{Player: player, MessageQueue: domain.NewMsgQueue()},
+		running: true,
+	}
+
+	session.HandleInput(InputEvent{Type: KeyRune, Symbol: "h"})
+
+	expected := "0) Unequip weapon\n1) A +1,+1 mace +1 Str (weapon in hand)"
+	if session.outputMessage.Text != expected {
+		t.Fatalf("expected weapon inventory list:\n%s\ngot:\n%s", expected, session.outputMessage.Text)
+	}
+
+	session.HandleInput(InputEvent{Type: KeyRune, Symbol: "0"})
+
+	if session.game.Player.Strength != domain.DefaultStrength {
+		t.Fatalf("expected weapon to be unequipped, got strength %d", session.game.Player.Strength)
+	}
+	if session.currentMessage != "You unequip A +1,+1 mace." {
+		t.Fatalf("expected unequip message, got %q", session.currentMessage)
 	}
 }

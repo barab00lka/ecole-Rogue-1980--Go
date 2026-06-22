@@ -20,6 +20,7 @@ type Cheats struct {
 	NoClip   *bool
 	NoFog    *bool
 	NoTarget *bool
+	Level    *int
 }
 
 func ParseFlags() GameFlags {
@@ -28,6 +29,7 @@ func ParseFlags() GameFlags {
 	flags.NoTarget = flag.Bool("notarget", false, "Monsters don't target the player")
 	flags.NoClip = flag.Bool("noclip", false, "Player can move through walls")
 	flags.NoFog = flag.Bool("nofog", false, "Fog of war is not rendered")
+	flags.Level = flag.Int("level", 0, "Start game from level n")
 	flag.Parse()
 
 	args := flag.Args()

@@ -82,21 +82,6 @@ func (item *Item) Tile() TileType {
 	return t
 }
 
-func (i *Item) WithType(itemType ItemType) *Item {
-	i.Type = itemType
-	return i
-}
-
-func (i *Item) WithName(name string) *Item {
-	i.Name = name
-	return i
-}
-
-func (i *Item) WithXP(XP int) *Item {
-	i.XP = int(XP)
-	return i
-}
-
 func (i *Item) String() string {
 	return i.Name
 }

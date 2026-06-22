@@ -1,20 +1,16 @@
 # RogueGame
-BINARY		:= rogue
+BINARY		:= bin/rogue
 BUILD_PKG	:= ./cmd/rogue
 LDFLAGS := -s -w
 
 LOCAL_BIN := $(CURDIR)/bin
-
-GOLANGCI_VERSION 	:= v2.11.4		## https://github.com/golangci/golangci-lint/releases
-
-GOLANGCI 	:= $(LOCAL_BIN)/golangci-lint
 
 .PHONY: \
 	all \
 	help \
 	build run \
 	test cover \
-	lint fmt vet \
+	fmt vet \
 	deps tidy verify \
 	clean clean-tools \
 
@@ -47,14 +43,11 @@ cover:		## Coverage HTML report
 vet:		## go vet
 	go vet ./...
 
-lint: $(GOLANGCI)		## Run linter
-	$(GOLANGCI) run ./...
-
 fmt: tidy		## Run go fmt and go fix
 	go fix ./...
 	gofmt -s -w .
 
-check: vet lint test		## Full CI check locally
+check: vet test		## Full CI check locally
 
 # =========================
 # Go modules
@@ -76,10 +69,6 @@ verify:		## Verify modules
 $(LOCAL_BIN):
 	mkdir -p $(LOCAL_BIN)
 
-$(GOLANGCI): | $(LOCAL_BIN)
-	@echo "Installing golangci-lint $(GOLANGCI_VERSION)..."
-	@curl -sSfL https://golangci-lint.run/install.sh | sh -s -- -b $(LOCAL_BIN) $(GOLANGCI_VERSION)
-
 # =========================
 # Cleanup
 # =========================
@@ -93,7 +82,6 @@ clean-tools:		## Remove local tools
 # =========================
 # Help
 # =========================
-
 help:		## Show this help
 	@grep -h -E '^[a-zA-Z0-9_.-]+:.*?## .*$$' $(MAKEFILE_LIST) | \
 	awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-18s\033[0m %s\n", $$1, $$2}'

@@ -40,7 +40,7 @@ const (
 	KeyFood
 	KeyWeapons
 	KeyArmor
-	KeyInventory
+	KeyDrop
 	KeyItemID
 	KeyIllegal
 )
@@ -71,15 +71,15 @@ func (s *GameSession) runeEvent(text string) InputKey {
 			ev = KeyDownStaircase
 		case "Q":
 			ev = KeyTerminate
-		case "i":
-			ev = KeyInventory
+		case "p":
+			ev = KeyDrop
 		case "h":
 			ev = KeyWeapons
 		case "j":
 			ev = KeyFood
 		case "k":
 			ev = KeyElixirs
-		case "e":
+		case "l":
 			ev = KeyScrolls
 		}
 	case StateMessageWait:

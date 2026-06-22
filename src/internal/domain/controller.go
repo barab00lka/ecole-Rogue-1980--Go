@@ -5,7 +5,7 @@ import "fmt"
 func (g *Game) CheckGameOver() bool {
 	over := true
 	switch {
-	case g.Player.IsAlive() == false:
+	case !g.Player.IsAlive():
 		g.SendMsg(fmt.Sprintf("Game over! You died. Level reached: %d", g.LevelID+1))
 	case g.LevelID == LevelMax:
 		g.SendMsg(fmt.Sprintf("Game over! You beat level %d", LevelMax))
@@ -117,7 +117,7 @@ func (g *Game) GenerateDungeon() {
 func (g *Game) ControlMonsters() {
 	for _, m := range g.Monsters {
 		// Check health and drop treasure if monster died
-		if m.IsAlive() == false {
+		if !m.IsAlive() {
 			g.Statistics.DefeatedEnemies++
 			g.Player.XP += m.XP
 			// TODO <- Drop treasure on m.Position
@@ -134,7 +134,7 @@ func (g *Game) ControlMonsters() {
 		if distance <= m.Hostility {
 			m.Chasing = true
 		}
-		if m.Chasing == true {
+		if m.Chasing {
 			// Dont move if already withing Fighting distance to player
 			if distance <= 1 {
 				m.Fighting = true
@@ -160,16 +160,15 @@ func (g *Game) ControlMonsters() {
 			}
 		}
 
-		if m.Chasing == false && m.Type != Mimic {
+		if !m.Chasing && m.Type != Mimic {
 			// Random move within room
 			for _, r := range g.Rooms { // locate monster in a room
 				// TODO <- переделать RandomMove(InRoom) так, чтобы не передавать туда Room аргументом
 				if r.Rect.contains(m.Position, false) {
-					var move Position
-					for m.CanMoveTo(move, &g.Map) == false || g.IsMonsterAtPosition(move) == true {
-						move = m.RandomMoveInRoom(r)
+					move := m.RandomMoveInRoom(r)
+					if monster, occupied := g.GetMonsterAtPosition(move); m.CanMoveTo(move, &g.Map) && (!occupied || monster == m) {
+						m.Position = move
 					}
-					m.Position = move
 
 					break // found monster in this room, so break
 				}
@@ -190,13 +189,13 @@ func (s *Game) RemoveMonster(dead *Monster) {
 
 func (g *Game) IsBarrier(game *Game, x, y int, dir Position) bool {
 	newPos := Position{
-		g.Player.Position.X + dir.X,
-		g.Player.Position.Y + dir.Y,
+		g.Player.X + dir.X,
+		g.Player.Y + dir.Y,
 	}
 	if newPos.X < 0 || newPos.Y < 0 || newPos.X >= MapCols || newPos.Y >= MapRows {
 		return true
 	}
-	if !g.Cheats.Noclip && !g.Player.CanMoveTo(newPos, &g.Map) {
+	if !g.Noclip && !g.Player.CanMoveTo(newPos, &g.Map) {
 		return true
 	}
 	return false
@@ -204,17 +203,17 @@ func (g *Game) IsBarrier(game *Game, x, y int, dir Position) bool {
 
 func (g *Game) ControlPlayer(dir Position) {
 	newPos := Position{
-		g.Player.Position.X + dir.X,
-		g.Player.Position.Y + dir.Y,
+		g.Player.X + dir.X,
+		g.Player.Y + dir.Y,
 	}
 
-	if g.IsBarrier(g, g.Player.Position.X, g.Player.Position.Y, dir) {
+	if g.IsBarrier(g, g.Player.X, g.Player.Y, dir) {
 		return
 	}
 
 	m, isAttack := g.GetMonsterAtPosition(newPos)
 	switch {
-	case g.Player.Sleep == true:
+	case g.Player.Sleep:
 		g.SendMsg("You were put to sleep for 1 turn. Not doing anything..")
 		g.Player.Sleep = false
 		return
@@ -232,12 +231,16 @@ func (g *Game) ControlPlayer(dir Position) {
 			collected := g.Player.CollectItem(item)
 			if collected {
 				delete(g.Items, newPos) // remove item from map after collecting
+				g.SendMsg(fmt.Sprintf("You pick up %s.", item.String()))
 				if item.Type == ItemTreasure {
 					g.Statistics.TotalTreasureCollected++
 				}
 			}
 		}
 	}
+
+	g.Player.Debuf()
+	g.Player.TurnsAlive++
 	g.UpdateMapVisibility()
 }
 
@@ -260,6 +263,17 @@ func (g *Game) UseItem(idx int) bool {
 	}
 
 	return true
+}
+
+func (g *Game) DropItem(idx int) bool {
+	item, ok := g.Player.Inventory.Get(idx)
+	if ok && g.Player.DropItem(item) {
+		item.Position = g.Player.Position
+		g.Items[item.Position] = item
+		return true
+	}
+
+	return false
 }
 
 func (g *Game) ListPotions() []*Item {

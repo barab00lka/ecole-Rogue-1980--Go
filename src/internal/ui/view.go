@@ -55,16 +55,15 @@ const (
 var (
 	corridorStyle = cellStyle{
 		symbol:     "░",
-		background: color.Gray,
 		foreground: color.Black,
+		background: color.Gray,
 	}
 	floorStyle = cellStyle{
 		symbol:     "·",
 		foreground: color.Green,
 	}
 	fogStyle = cellStyle{
-		symbol:     "F",
-		foreground: color.Black,
+		symbol: " ",
 	}
 	emptyStyle = cellStyle{
 		symbol:     " ",
@@ -99,7 +98,7 @@ var (
 		foreground: color.Orange,
 	}
 	treasureStyle = cellStyle{
-		symbol:     "₿", // $ ₿ ᳀
+		symbol:     "₿",
 		foreground: color.Gold,
 	}
 	potionStyle = cellStyle{
@@ -123,11 +122,11 @@ var (
 		foreground: color.Red,
 	}
 	scrollStyle = cellStyle{
-		symbol:     "§", // 📖
+		symbol:     "§",
 		foreground: color.Blue,
 	}
 	weaponStyle = cellStyle{
-		symbol:     "↑", // ★
+		symbol:     "↑",
 		foreground: color.White,
 	}
 	playerStyle = cellStyle{
@@ -221,7 +220,7 @@ func (v *View) Render(snapshot *app.GameView) {
 		v.screen.HideCursor()
 		v.drawGame(snapshot)
 		v.drawHUD(snapshot)
-		// v.drawDebug(snapshot) // remove in prod
+		// v.drawDebug(snapshot)
 	case app.StateMessageWait:
 		v.screen.HideCursor()
 		v.drawGame(snapshot)
@@ -233,6 +232,7 @@ func (v *View) Render(snapshot *app.GameView) {
 		v.drawSavePrompt(snapshot)
 	case app.StateQuestion:
 		v.screen.HideCursor()
+		v.drawGame(snapshot)
 		v.drawHUD(snapshot)
 		v.drawStatusLine(snapshot)
 	case app.StateInventory:
